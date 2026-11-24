@@ -141,12 +141,7 @@ function getSpriteCanvas(sprite: SpriteData): OffscreenCanvas {
 type RenderContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** Draw a sprite onto a canvas context at game coordinates (with transparency) */
-export function drawSprite(
-  ctx: RenderContext,
-  sprite: SpriteData,
-  x: number,
-  y: number,
-): void {
+export function drawSprite(ctx: RenderContext, sprite: SpriteData, x: number, y: number): void {
   const canvas = getSpriteCanvas(sprite);
   ctx.drawImage(canvas, Math.round(x), Math.round(y));
 }

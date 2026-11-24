@@ -187,10 +187,7 @@ export class GameEngine {
             this.onScoreChange?.(state.score);
 
             // try spawning a power-up drop
-            const powerUp = trySpawnPowerUp(
-              enemy.pos,
-              state.wave.current,
-            );
+            const powerUp = trySpawnPowerUp(enemy.pos, state.wave.current);
             if (powerUp) {
               state.powerUps.push(powerUp);
             }
@@ -272,12 +269,7 @@ export class GameEngine {
     ctx.fillStyle = BULLET_COLOR;
     for (const bullet of state.bullets) {
       if (!bullet.alive) continue;
-      ctx.fillRect(
-        Math.round(bullet.pos.x),
-        Math.round(bullet.pos.y),
-        bullet.size,
-        bullet.size,
-      );
+      ctx.fillRect(Math.round(bullet.pos.x), Math.round(bullet.pos.y), bullet.size, bullet.size);
     }
 
     // draw enemies
@@ -289,8 +281,7 @@ export class GameEngine {
     // draw player (blink when invincible)
     if (state.player.alive) {
       const blink =
-        state.player.invincibleTimer > 0 &&
-        Math.floor(state.player.invincibleTimer * 10) % 2 === 0;
+        state.player.invincibleTimer > 0 && Math.floor(state.player.invincibleTimer * 10) % 2 === 0;
       if (!blink) {
         const sprite = getCowboySprite(state.player.direction);
         drawSprite(ctx, sprite, state.player.pos.x, state.player.pos.y);
@@ -306,11 +297,16 @@ export class GameEngine {
 
   private getPowerUpSprite(kind: PowerUpKind) {
     switch (kind) {
-      case "spread": return POWERUP_SPREAD;
-      case "rapidfire": return POWERUP_RAPIDFIRE;
-      case "pierce": return POWERUP_PIERCE;
-      case "nuke": return POWERUP_NUKE;
-      default: return null;
+      case "spread":
+        return POWERUP_SPREAD;
+      case "rapidfire":
+        return POWERUP_RAPIDFIRE;
+      case "pierce":
+        return POWERUP_PIERCE;
+      case "nuke":
+        return POWERUP_NUKE;
+      default:
+        return null;
     }
   }
 
@@ -326,7 +322,7 @@ export class GameEngine {
     const tileH = GRASS_TILE_A.length;
     for (let y = 0; y < GAME_HEIGHT; y += tileH) {
       for (let x = 0; x < GAME_WIDTH; x += tileW) {
-        const tile = ((x / tileW + y / tileH) % 2 === 0) ? GRASS_TILE_A : GRASS_TILE_B;
+        const tile = (x / tileW + y / tileH) % 2 === 0 ? GRASS_TILE_A : GRASS_TILE_B;
         drawSprite(ctx, tile, x, y);
       }
     }

@@ -20,10 +20,7 @@ export function createWaveState(): WaveState {
 export function startNextWave(wave: WaveState): void {
   wave.current += 1;
   wave.enemiesRemaining = BASE_ENEMIES + wave.current * ENEMIES_PER_WAVE;
-  wave.spawnInterval = Math.max(
-    SPAWN_INTERVAL_MIN,
-    SPAWN_INTERVAL_BASE - wave.current * 0.05,
-  );
+  wave.spawnInterval = Math.max(SPAWN_INTERVAL_MIN, SPAWN_INTERVAL_BASE - wave.current * 0.05);
   wave.spawnTimer = 0;
   wave.betweenWaveTimer = 0;
   wave.active = true;
@@ -39,11 +36,7 @@ export function getEnemyTypeForWave(waveNumber: number): EnemyType {
 }
 
 /** Returns true when an enemy should be spawned this frame */
-export function updateWave(
-  wave: WaveState,
-  activeEnemyCount: number,
-  dt: number,
-): boolean {
+export function updateWave(wave: WaveState, activeEnemyCount: number, dt: number): boolean {
   if (!wave.active) {
     // between waves
     wave.betweenWaveTimer += dt;

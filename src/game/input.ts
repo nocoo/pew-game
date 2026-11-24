@@ -6,7 +6,11 @@ export class InputManager {
   private bound = false;
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (e.target instanceof Element && e.target.closest("input, textarea, select, button, a, [contenteditable='true']")) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest("input, textarea, select, button, a, [contenteditable='true']")
+    )
+      return;
     const key = e.key.toLowerCase();
     this.pressed.add(key);
 

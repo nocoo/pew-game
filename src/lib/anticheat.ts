@@ -21,7 +21,10 @@ function hmacKey(secret: string): Promise<CryptoKey> {
     throw new Error("ANTICHEAT_SECRET must contain at least 32 characters");
   }
   return crypto.subtle.importKey(
-    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false,
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
     ["sign", "verify"],
   );
 }
@@ -35,13 +38,18 @@ export async function createSessionToken(secret: string): Promise<SessionToken> 
   const sessionId = hex(crypto.getRandomValues(new Uint8Array(16)));
   const startTime = Date.now();
   const signature = await crypto.subtle.sign(
-    "HMAC", await hmacKey(secret), encoder.encode(`${sessionId}:${startTime}`),
+    "HMAC",
+    await hmacKey(secret),
+    encoder.encode(`${sessionId}:${startTime}`),
   );
   return { sessionId, startTime, token: hex(new Uint8Array(signature)) };
 }
 
 /** Validate untrusted JSON. D1's unique session_id enforces replay protection. */
-export async function validateSubmission(value: unknown, secret: string): Promise<ValidationResult> {
+export async function validateSubmission(
+  value: unknown,
+  secret: string,
+): Promise<ValidationResult> {
   const invalid = (error: string): ValidationResult => ({ valid: false, error });
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return invalid("invalid submission");
@@ -54,15 +62,23 @@ export async function validateSubmission(value: unknown, secret: string): Promis
   }
   if (!/^[a-zA-Z0-9]+$/.test(trimmedName)) return invalid("name must be alphanumeric");
   if (
-    typeof score !== "number" || !Number.isSafeInteger(score) || score < 0 ||
-    typeof wave !== "number" || !Number.isSafeInteger(wave) || wave < 1
+    typeof score !== "number" ||
+    !Number.isSafeInteger(score) ||
+    score < 0 ||
+    typeof wave !== "number" ||
+    !Number.isSafeInteger(wave) ||
+    wave < 1
   ) {
     return invalid("invalid score or wave");
   }
   if (
-    typeof sessionId !== "string" || !/^[a-f0-9]{32}$/.test(sessionId) ||
-    typeof startTime !== "number" || !Number.isSafeInteger(startTime) || startTime < 0 ||
-    typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)
+    typeof sessionId !== "string" ||
+    !/^[a-f0-9]{32}$/.test(sessionId) ||
+    typeof startTime !== "number" ||
+    !Number.isSafeInteger(startTime) ||
+    startTime < 0 ||
+    typeof token !== "string" ||
+    !/^[a-f0-9]{64}$/.test(token)
   ) {
     return invalid("invalid token");
   }
@@ -71,7 +87,10 @@ export async function validateSubmission(value: unknown, secret: string): Promis
   );
   // Native HMAC verification avoids comparing secret-derived strings in JS.
   const verified = await crypto.subtle.verify(
-    "HMAC", await hmacKey(secret), signature, encoder.encode(`${sessionId}:${startTime}`),
+    "HMAC",
+    await hmacKey(secret),
+    signature,
+    encoder.encode(`${sessionId}:${startTime}`),
   );
   if (!verified) return invalid("invalid token");
 
@@ -79,7 +98,7 @@ export async function validateSubmission(value: unknown, secret: string): Promis
   if (duration < 2) return invalid("game too short");
   // Equivalent to summing 30 * (5 + 3*w) per wave, plus the existing 50% buffer.
   // Closed form keeps work constant even for an attacker-supplied large wave.
-  const maxScore = Math.floor(45 * (5 * wave + 3 * wave * (wave + 1) / 2));
+  const maxScore = Math.floor(45 * (5 * wave + (3 * wave * (wave + 1)) / 2));
   if (score > maxScore) return invalid("score too high for wave");
   if (score > duration * 200) return invalid("score rate too high");
   return {

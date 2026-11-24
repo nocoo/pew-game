@@ -1,12 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { APP_VERSION } from "../../src/lib/version";
 
-test("the exported game plays and saves a score through the real Worker and local D1", async ({ page }) => {
+test("the exported game plays and saves a score through the real Worker and local D1", async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   let tokenRequests = 0;
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("request", (request) => { if (request.url().endsWith("/api/token")) tokenRequests += 1; });
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/token")) tokenRequests += 1;
+  });
   const scoresLoaded = page.waitForResponse((response) => response.url().endsWith("/api/scores"));
   await page.goto("/");
   expect((await scoresLoaded).status()).toBe(200);
@@ -18,7 +22,11 @@ test("the exported game plays and saves a score through the real Worker and loca
   const health = await page.request.get("/api/live");
   expect(health.status()).toBe(200);
   expect(health.headers()["cache-control"]).toBe("no-store");
-  expect(await health.json()).toEqual({ status: "ok", version: APP_VERSION, database: { connected: true } });
+  expect(await health.json()).toEqual({
+    status: "ok",
+    version: APP_VERSION,
+    database: { connected: true },
+  });
 
   const started = page.waitForResponse((response) => response.url().endsWith("/api/token"));
   await page.getByRole("button", { name: "Start a run", exact: true }).click();
@@ -48,17 +56,23 @@ test("the exported game plays and saves a score through the real Worker and loca
     } else await route.continue();
   });
   await page.getByRole("button", { name: "Save score", exact: true }).click();
-  await expect(page.getByRole("region", { name: "End of the trail." }).getByRole("alert")).toHaveText("Couldn’t save your score. Please try again.");
+  await expect(
+    page.getByRole("region", { name: "End of the trail." }).getByRole("alert"),
+  ).toHaveText("Couldn’t save your score. Please try again.");
   await expect(page.getByLabel("Leave your name")).toHaveValue("E2E");
   await page.locator("canvas").focus();
   await page.keyboard.press("Space");
   await expect(page.getByText("GAME OVER", { exact: true })).toBeVisible();
   expect(tokenRequests).toBe(1);
   await page.getByRole("button", { name: "Save score", exact: true }).click();
-  await expect(page.getByRole("region", { name: "End of the trail." }).getByRole("alert")).toHaveText("Couldn’t save your score. Please try again.");
+  await expect(
+    page.getByRole("region", { name: "End of the trail." }).getByRole("alert"),
+  ).toHaveText("Couldn’t save your score. Please try again.");
   await expect(page.getByLabel("Leave your name")).toHaveValue("E2E");
   expect(storedId).toBeDefined();
-  const saved = page.waitForResponse((response) => response.url().endsWith("/api/scores") && response.request().method() === "POST");
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/api/scores") && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Save score", exact: true }).click();
   const response = await saved;
   expect(response.status()).toBe(201);
@@ -69,7 +83,7 @@ test("the exported game plays and saves a score through the real Worker and loca
   await page.reload();
   await expect(page.getByRole("listitem").filter({ hasText: "E2E" })).toBeVisible();
   const leaderboard = await page.request.get("/api/scores");
-  const entries = await leaderboard.json() as { name: string; id: number }[];
+  const entries = (await leaderboard.json()) as { name: string; id: number }[];
   expect(entries.filter((entry) => entry.name === "E2E")).toHaveLength(1);
   expect(entries.find((entry) => entry.name === "E2E")?.id).toBe(storedId);
   expect(errors).toEqual([]);
@@ -86,11 +100,18 @@ test("the leaderboard explains an outage and retries", async ({ page }) => {
   unavailable = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Couldn’t load the leaderboard.")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Leaderboard" })).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("region", { name: "Leaderboard" })).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
 });
 
-test("keyboard start permits a clearly labeled practice run when rankings are unavailable", async ({ page }) => {
-  await page.route("**/api/token", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+test("keyboard start permits a clearly labeled practice run when rankings are unavailable", async ({
+  page,
+}) => {
+  await page.route("**/api/token", (route) =>
+    route.fulfill({ status: 503, json: { error: "unavailable" } }),
+  );
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Start a run", exact: true })).toBeEnabled();
   await page.keyboard.press("Space");
@@ -103,7 +124,11 @@ test("the arcade fits desktop, tablet, and small phone screens", async ({ page }
   for (const width of [1440, 850, 760, 390, 320]) {
     await page.setViewportSize({ width, height: 960 });
     await expect(page.getByRole("button", { name: "Start a run", exact: true })).toBeVisible();
-    const dimensions = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: window.innerWidth, canvas: document.querySelector("canvas")?.getBoundingClientRect().width }));
+    const dimensions = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      canvas: document.querySelector("canvas")?.getBoundingClientRect().width,
+    }));
     expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
     expect(dimensions.canvas).toBeLessThan(dimensions.viewport);
   }
@@ -111,7 +136,12 @@ test("the arcade fits desktop, tablet, and small phone screens", async ({ page }
 
 test("touch controls and the result form work on a small phone", async ({ browser, baseURL }) => {
   test.setTimeout(90_000);
-  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 320, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  });
   const page = await context.newPage();
   await page.goto("/");
   const left = page.getByRole("button", { name: "Move left", exact: true });
@@ -131,10 +161,15 @@ test("touch controls and the result form work on a small phone", async ({ browse
   await expect(page.getByLabel("Leave your name")).toHaveCSS("font-size", "16px");
   // Keep this mobile run local and unsaved while checking form actions on a short viewport.
   await page.setViewportSize({ width: 320, height: 430 });
-  await page.route("**/api/scores", (route) => route.request().method() === "POST"
-    ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.continue());
+  await page.route("**/api/scores", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 503, json: { error: "unavailable" } })
+      : route.continue(),
+  );
   await page.getByRole("button", { name: "Save score", exact: true }).tap();
-  await expect(page.getByRole("region", { name: "End of the trail." }).getByRole("alert")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "End of the trail." }).getByRole("alert"),
+  ).toBeVisible();
   await expect(page.getByLabel("Leave your name")).toHaveValue("PHONE");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.getByRole("button", { name: "Play again", exact: true }).tap();

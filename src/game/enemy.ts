@@ -45,11 +45,7 @@ function randomEdgePosition(): Vector2 {
 }
 
 /** Move enemies toward the player */
-export function updateEnemies(
-  enemies: Enemy[],
-  playerPos: Vector2,
-  dt: number,
-): void {
+export function updateEnemies(enemies: Enemy[], playerPos: Vector2, dt: number): void {
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
 

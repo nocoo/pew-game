@@ -1,16 +1,8 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
-import {
-  trySpawnPowerUp,
-  canDropPowerUp,
-} from "@/game/powerup";
+import { trySpawnPowerUp, canDropPowerUp } from "@/game/powerup";
 import { updateBullets, createBullet } from "@/game/bullet";
 import { updateEnemies, createEnemy, damageEnemy } from "@/game/enemy";
-import {
-  createWaveState,
-  updateWave,
-  getEnemyTypeForWave,
-  startNextWave,
-} from "@/game/wave";
+import { createWaveState, updateWave, getEnemyTypeForWave, startNextWave } from "@/game/wave";
 
 describe("powerup spawn coverage", () => {
   afterEach(() => {

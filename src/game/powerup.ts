@@ -19,10 +19,7 @@ export function canDropPowerUp(wave: number): boolean {
 }
 
 /** Roll for a power-up drop at the enemy's death position */
-export function trySpawnPowerUp(
-  enemyPos: Vector2,
-  wave: number,
-): PowerUp | null {
+export function trySpawnPowerUp(enemyPos: Vector2, wave: number): PowerUp | null {
   if (!canDropPowerUp(wave)) return null;
   if (Math.random() > POWERUP_DROP_CHANCE) return null;
 
@@ -66,10 +63,7 @@ function rollPowerUpKind(wave: number): PowerUpKind {
 }
 
 /** Check if player picks up any power-ups; returns collected ones */
-export function collectPowerUps(
-  player: Player,
-  powerUps: PowerUp[],
-): PowerUp[] {
+export function collectPowerUps(player: Player, powerUps: PowerUp[]): PowerUp[] {
   const collected: PowerUp[] = [];
   for (const pu of powerUps) {
     if (!pu.alive) continue;
@@ -89,9 +83,7 @@ export function applyPowerUp(player: Player, powerUp: PowerUp): void {
   }
 
   // remove existing power-up of same kind (refresh duration)
-  player.activePowerUps = player.activePowerUps.filter(
-    (ap) => ap.kind !== powerUp.kind,
-  );
+  player.activePowerUps = player.activePowerUps.filter((ap) => ap.kind !== powerUp.kind);
   player.activePowerUps.push({
     kind: powerUp.kind,
     remaining: powerUp.duration,
@@ -103,16 +95,11 @@ export function updateActivePowerUps(player: Player, dt: number): void {
   for (const ap of player.activePowerUps) {
     ap.remaining -= dt;
   }
-  player.activePowerUps = player.activePowerUps.filter(
-    (ap) => ap.remaining > 0,
-  );
+  player.activePowerUps = player.activePowerUps.filter((ap) => ap.remaining > 0);
 }
 
 /** Check if player has a specific power-up active */
-export function hasActivePowerUp(
-  player: Player,
-  kind: PowerUpKind,
-): boolean {
+export function hasActivePowerUp(player: Player, kind: PowerUpKind): boolean {
   return player.activePowerUps.some((ap) => ap.kind === kind);
 }
 
@@ -122,10 +109,7 @@ export function pruneDeadPowerUps(powerUps: PowerUp[]): PowerUp[] {
 }
 
 /** Create bullets based on active power-ups (spread/pierce) */
-export function createPlayerBullets(
-  player: Player,
-  fireDir: Vector2,
-): Bullet[] {
+export function createPlayerBullets(player: Player, fireDir: Vector2): Bullet[] {
   const pierce = hasActivePowerUp(player, "pierce");
   const spread = hasActivePowerUp(player, "spread");
 

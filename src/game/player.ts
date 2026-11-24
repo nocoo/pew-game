@@ -36,11 +36,7 @@ export function getEffectiveFireRate(player: Player, isMoving: boolean): number 
   return rate;
 }
 
-export function updatePlayer(
-  player: Player,
-  input: InputManager,
-  dt: number,
-): Vector2 | null {
+export function updatePlayer(player: Player, input: InputManager, dt: number): Vector2 | null {
   if (!player.alive) return null;
 
   const dir = input.getDirection();

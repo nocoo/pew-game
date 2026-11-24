@@ -5,12 +5,14 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const declared = JSON.parse(read("../package.json")).devDependencies.wrangler;
 const installed = JSON.parse(read("../node_modules/wrangler/package.json")).version;
 const workflow = read("../.github/workflows/release.yml");
-const pins = [...workflow.matchAll(
-  /^\s+wrangler-version:\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))\s*(?:#.*)?$/gm,
-)].map((match) => match[1] ?? match[2] ?? match[3]);
+const pins = [
+  ...workflow.matchAll(/^\s+wrangler-version:\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))\s*(?:#.*)?$/gm),
+].map((match) => match[1] ?? match[2] ?? match[3]);
 
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(declared) || pins.length > 1) {
-  throw new Error("Declare one exact Wrangler version in package.json and at most one Release pin.");
+  throw new Error(
+    "Declare one exact Wrangler version in package.json and at most one Release pin.",
+  );
 }
 // base-ci main 2026-10-22 derives Wrangler from the lockfile; a Release pin is optional.
 const pin = pins[0] ?? "lockfile";

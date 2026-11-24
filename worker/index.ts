@@ -11,7 +11,9 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
-async function readSubmission(request: Request): Promise<{ value: unknown } | { response: Response }> {
+async function readSubmission(
+  request: Request,
+): Promise<{ value: unknown } | { response: Response }> {
   const tooLarge = () => ({ response: json({ error: "request too large" }, 413) });
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return tooLarge();
   const reader = request.body?.getReader();
@@ -61,7 +63,10 @@ export default {
         console.error(JSON.stringify({ event: "database_unavailable", path }));
       }
       const healthy = connected && configured;
-      return json({ status: healthy ? "ok" : "error", version: APP_VERSION, database: { connected } }, healthy ? 200 : 503);
+      return json(
+        { status: healthy ? "ok" : "error", version: APP_VERSION, database: { connected } },
+        healthy ? 200 : 503,
+      );
     }
     try {
       if (path === "/api/scores" && request.method === "GET") {

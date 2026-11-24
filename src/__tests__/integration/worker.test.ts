@@ -20,15 +20,20 @@ function bindings(): Env {
     ANTICHEAT_SECRET: SECRET,
     ASSETS: {
       fetch: async () => new Response("static asset"),
-      connect: () => { throw new Error("No sockets in API tests"); },
+      connect: () => {
+        throw new Error("No sockets in API tests");
+      },
     },
   };
 }
 
 async function openDatabase() {
   return getPlatformProxy<Cloudflare.TestEnv>({
-    configPath: "wrangler.jsonc", environment: "test", envFiles: [],
-    remoteBindings: false, persist: { path: directory },
+    configPath: "wrangler.jsonc",
+    environment: "test",
+    envFiles: [],
+    remoteBindings: false,
+    persist: { path: directory },
   });
 }
 
@@ -39,9 +44,15 @@ async function call(path: string, init?: RequestInit, target = env) {
 }
 
 function post(value: unknown, target = env) {
-  return call("/api/scores", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
-  }, target);
+  return call(
+    "/api/scores",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(value),
+    },
+    target,
+  );
 }
 
 async function submission(overrides: Partial<ScoreSubmission> = {}): Promise<ScoreSubmission> {
@@ -50,7 +61,7 @@ async function submission(overrides: Partial<ScoreSubmission> = {}): Promise<Sco
   try {
     const response = await call("/api/token");
     expect(response.status).toBe(200);
-    return { ...await response.json(), name: "ACE", score: 100, wave: 3, ...overrides };
+    return { ...(await response.json()), name: "ACE", score: 100, wave: 3, ...overrides };
   } finally {
     clock.mockRestore();
   }
@@ -68,10 +79,18 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     directory = await mkdtemp(join(tmpdir(), "pew-game-d1-test-"));
     proxy = await openDatabase();
     const migration = await readFile("migrations/0001_scores.sql", "utf8");
-    await proxy.env.DB.batch(migration.split(";").filter((sql) => sql.trim()).map((sql) => proxy.env.DB.prepare(sql)));
+    await proxy.env.DB.batch(
+      migration
+        .split(";")
+        .filter((sql) => sql.trim())
+        .map((sql) => proxy.env.DB.prepare(sql)),
+    );
     emptyProxy = await getPlatformProxy<Cloudflare.TestEnv>({
-      configPath: "wrangler.jsonc", environment: "test", envFiles: [],
-      remoteBindings: false, persist: false,
+      configPath: "wrangler.jsonc",
+      environment: "test",
+      envFiles: [],
+      remoteBindings: false,
+      persist: false,
     });
   }, 30_000);
 
@@ -86,18 +105,28 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     await proxy.env.DB.prepare("DELETE FROM scores").run();
     env = bindings();
   });
-  afterEach(() => { vi.restoreAllMocks(); });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   test("reports actual schema health, including a healthy empty leaderboard", async () => {
     const healthy = await call("/api/live");
     expect(healthy.status).toBe(200);
-    expect(await healthy.json()).toEqual({ status: "ok", version: APP_VERSION, database: { connected: true } });
+    expect(await healthy.json()).toEqual({
+      status: "ok",
+      version: APP_VERSION,
+      database: { connected: true },
+    });
     expect(await (await call("/api/scores")).json()).toEqual([]);
 
     const missingSchema = { ...env, DB: emptyProxy.env.DB };
     const unhealthy = await call("/api/live", undefined, missingSchema);
     expect(unhealthy.status).toBe(503);
-    expect(await unhealthy.json()).toEqual({ status: "error", version: APP_VERSION, database: { connected: false } });
+    expect(await unhealthy.json()).toEqual({
+      status: "error",
+      version: APP_VERSION,
+      database: { connected: false },
+    });
     const scores = await call("/api/scores", undefined, missingSchema);
     expect(scores.status).toBe(503);
     expect(await scores.json()).toEqual({ error: "service unavailable" });
@@ -107,24 +136,37 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     const sub = await submission({ name: " aCe9 " });
     const response = await post(sub);
     expect(response.status).toBe(201);
-    const data = await response.json() as { inserted: ScoreRow; scores: ScoreRow[] };
+    const data = (await response.json()) as { inserted: ScoreRow; scores: ScoreRow[] };
     expect(data.inserted).toMatchObject({ name: "ACE9", score: 100, wave: 3 });
     expect(data.inserted.duration).toBeGreaterThanOrEqual(30);
     expect(data.scores).toEqual([data.inserted]);
-    expect(Object.keys(data.inserted).sort()).toEqual(["created", "duration", "id", "name", "score", "wave"]);
+    expect(Object.keys(data.inserted).sort()).toEqual([
+      "created",
+      "duration",
+      "id",
+      "name",
+      "score",
+      "wave",
+    ]);
     expect(JSON.stringify(data)).not.toContain(sub.sessionId);
-    expect(await env.DB.prepare("SELECT session_id FROM scores").first("session_id")).toBe(sub.sessionId);
+    expect(await env.DB.prepare("SELECT session_id FROM scores").first("session_id")).toBe(
+      sub.sessionId,
+    );
     expect((await call("/api/live")).status).toBe(200);
   });
 
   test("ranks by score, then oldest submission, and returns only the top ten", async () => {
-    const insert = env.DB.prepare("INSERT INTO scores (name, score, wave, duration, session_id, created) VALUES (?, ?, 3, 30, ?, ?)");
+    const insert = env.DB.prepare(
+      "INSERT INTO scores (name, score, wave, duration, session_id, created) VALUES (?, ?, 3, 30, ?, ?)",
+    );
     await env.DB.batch([
-      ...Array.from({ length: 12 }, (_, i) => insert.bind(`P${i}`, i * 10, `fixture-${i}`, "2026-08-01 00:00:00")),
+      ...Array.from({ length: 12 }, (_, i) =>
+        insert.bind(`P${i}`, i * 10, `fixture-${i}`, "2026-08-01 00:00:00"),
+      ),
       insert.bind("NEW", 200, "fixture-new", "2026-08-03 00:00:00"),
       insert.bind("OLD", 200, "fixture-old", "2026-08-02 00:00:00"),
     ]);
-    const data = await (await call("/api/scores")).json() as ScoreRow[];
+    const data = (await (await call("/api/scores")).json()) as ScoreRow[];
     expect(data).toHaveLength(10);
     expect(data.slice(0, 3).map((row) => row.name)).toEqual(["OLD", "NEW", "P11"]);
     expect(data[9].score).toBe(40);
@@ -135,7 +177,7 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     const sub = await submission();
     // The database commits, but the client never reads the first response.
     await post(sub);
-    const [original] = await (await call("/api/scores")).json() as ScoreRow[];
+    const [original] = (await (await call("/api/scores")).json()) as ScoreRow[];
     expect(original).toMatchObject({ name: "ACE", score: 100, wave: 3 });
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 15_000);
     try {
@@ -151,7 +193,7 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
   test("accepts identical concurrent submissions while saving exactly one score", async () => {
     const sub = await submission();
     const results = await Promise.all(Array.from({ length: 6 }, () => post(sub)));
-    const [original] = await (await call("/api/scores")).json() as ScoreRow[];
+    const [original] = (await (await call("/api/scores")).json()) as ScoreRow[];
     for (const response of results) {
       expect(response.status).toBe(201);
       expect(await response.json()).toEqual({ inserted: original, scores: [original] });
@@ -161,7 +203,7 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
 
   test("rejects conflicting session reuse alongside identical retries", async () => {
     const sub = await submission();
-    const original = await (await post(sub)).json() as { inserted: ScoreRow; scores: ScoreRow[] };
+    const original = (await (await post(sub)).json()) as { inserted: ScoreRow; scores: ScoreRow[] };
     const [retry, ...conflicts] = await Promise.all([
       post({ ...sub, name: " aCe " }),
       post({ ...sub, name: "ACE2" }),
@@ -180,7 +222,7 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
 
   test("keeps rankings and idempotent saves across Worker/database-runtime restarts", async () => {
     const sub = await submission();
-    const original = await (await post(sub)).json() as { inserted: ScoreRow; scores: ScoreRow[] };
+    const original = (await (await post(sub)).json()) as { inserted: ScoreRow; scores: ScoreRow[] };
     await proxy.dispose();
     proxy = await openDatabase();
     env = bindings();
@@ -194,7 +236,9 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
   test("does not consume a session on invalid input or a rolled-back database write", async () => {
     const sub = await submission();
     expect((await post({ ...sub, name: "<script>" })).status).toBe(403);
-    await env.DB.prepare("CREATE TRIGGER reject_test_write AFTER INSERT ON scores BEGIN SELECT RAISE(ABORT, 'private database details'); END").run();
+    await env.DB.prepare(
+      "CREATE TRIGGER reject_test_write AFTER INSERT ON scores BEGIN SELECT RAISE(ABORT, 'private database details'); END",
+    ).run();
     try {
       const failed = await post(sub);
       expect(failed.status).toBe(503);
@@ -208,12 +252,22 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
 
   test("enforces the original SQL data constraints with a strict table", async () => {
     for (const values of [
-      ["", 100, 1, 10], ["ABCDEFG", 100, 1, 10], ["ACE", -1, 1, 10],
-      ["ACE", 1.5, 1, 10], ["ACE", 100, 0, 10], ["ACE", 100, 1.5, 10],
-      ["ACE", 100, 1, 0], ["ACE", 100, 1, -5],
+      ["", 100, 1, 10],
+      ["ABCDEFG", 100, 1, 10],
+      ["ACE", -1, 1, 10],
+      ["ACE", 1.5, 1, 10],
+      ["ACE", 100, 0, 10],
+      ["ACE", 100, 1.5, 10],
+      ["ACE", 100, 1, 0],
+      ["ACE", 100, 1, -5],
     ]) {
-      await expect(env.DB.prepare("INSERT INTO scores (name, score, wave, duration, session_id) VALUES (?, ?, ?, ?, ?)")
-        .bind(...values, crypto.randomUUID()).run()).rejects.toThrow();
+      await expect(
+        env.DB.prepare(
+          "INSERT INTO scores (name, score, wave, duration, session_id) VALUES (?, ?, ?, ?, ?)",
+        )
+          .bind(...values, crypto.randomUUID())
+          .run(),
+      ).rejects.toThrow();
     }
     expect(await env.DB.prepare("SELECT count(*) AS total FROM scores").first("total")).toBe(0);
   });
@@ -223,9 +277,17 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     Reflect.deleteProperty(target, "ANTICHEAT_SECRET");
     const response = await call("/api/live", undefined, target);
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ status: "error", version: APP_VERSION, database: { connected: true } });
+    expect(await response.json()).toEqual({
+      status: "error",
+      version: APP_VERSION,
+      database: { connected: true },
+    });
     for (const path of ["/api/token", "/api/scores"]) {
-      const response = await call(path, path === "/api/scores" ? { method: "POST", body: "{}" } : undefined, target);
+      const response = await call(
+        path,
+        path === "/api/scores" ? { method: "POST", body: "{}" } : undefined,
+        target,
+      );
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({ error: "service unavailable" });
     }
@@ -242,7 +304,11 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
   });
 
   test("bounds both declared and streamed request bodies", async () => {
-    const declared = await call("/api/scores", { method: "POST", headers: { "Content-Length": "4097" }, body: "{}" });
+    const declared = await call("/api/scores", {
+      method: "POST",
+      headers: { "Content-Length": "4097" },
+      body: "{}",
+    });
     expect(declared.status).toBe(413);
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -260,7 +326,11 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
   test("routes static requests separately and rejects unknown APIs and methods", async () => {
     expect(await (await call("/index.html")).text()).toBe("static asset");
     expect((await call("/api/missing")).status).toBe(404);
-    for (const [path, allow] of [["/api/live", "GET"], ["/api/token", "GET"], ["/api/scores", "GET, POST"]]) {
+    for (const [path, allow] of [
+      ["/api/live", "GET"],
+      ["/api/token", "GET"],
+      ["/api/scores", "GET, POST"],
+    ]) {
       const response = await call(path, { method: "DELETE" });
       expect(response.status).toBe(405);
       expect(response.headers.get("Allow")).toBe(allow);

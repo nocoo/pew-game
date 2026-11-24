@@ -14,7 +14,17 @@ interface NameInputProps {
   error: string | null;
 }
 
-export default function NameInput({ score, wave, onSubmit, onRestart, submitting, starting, canSave, saved, error }: NameInputProps) {
+export default function NameInput({
+  score,
+  wave,
+  onSubmit,
+  onRestart,
+  submitting,
+  starting,
+  canSave,
+  saved,
+  error,
+}: NameInputProps) {
   const [name, setName] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const restartRef = useRef<HTMLButtonElement>(null);
@@ -29,12 +39,21 @@ export default function NameInput({ score, wave, onSubmit, onRestart, submitting
     <section className="run-result" aria-labelledby="result-title">
       <p className="eyebrow">{saved ? "NAME ON THE BOARD" : "GAME OVER"}</p>
       <h2 id="result-title">{saved ? "Nicely done, partner." : "End of the trail."}</h2>
-      <div className="result-score"><strong>{score.toLocaleString("en-US")}</strong><span>POINTS · WAVE {wave}</span></div>
-      {saved ? <p className="result-note" role="status">Your score is saved. See you on the next run.</p> : canSave ? (
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          if (valid && !submitting) onSubmit(name.trim().toUpperCase());
-        }}>
+      <div className="result-score">
+        <strong>{score.toLocaleString("en-US")}</strong>
+        <span>POINTS · WAVE {wave}</span>
+      </div>
+      {saved ? (
+        <p className="result-note" role="status">
+          Your score is saved. See you on the next run.
+        </p>
+      ) : canSave ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid && !submitting) onSubmit(name.trim().toUpperCase());
+          }}
+        >
           <label htmlFor="player-name">Leave your name</label>
           <div className="score-form-row">
             <input
@@ -42,7 +61,9 @@ export default function NameInput({ score, wave, onSubmit, onRestart, submitting
               id="player-name"
               name="player-name"
               value={name}
-              onChange={(event) => setName(event.target.value.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6))}
+              onChange={(event) =>
+                setName(event.target.value.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6))
+              }
               placeholder="ACE"
               maxLength={6}
               autoComplete="off"
@@ -51,13 +72,35 @@ export default function NameInput({ score, wave, onSubmit, onRestart, submitting
               disabled={submitting || starting}
               aria-describedby="name-hint"
             />
-            <button className="primary-button" type="submit" disabled={!valid || submitting || starting}>{submitting ? "Saving…" : "Save score"}</button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={!valid || submitting || starting}
+            >
+              {submitting ? "Saving…" : "Save score"}
+            </button>
           </div>
-          <p className="input-hint" id="name-hint">1–6 letters or numbers. Make them count.</p>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          <p className="input-hint" id="name-hint">
+            1–6 letters or numbers. Make them count.
+          </p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
         </form>
-      ) : <p className="result-note">This was a practice run. Start again to reconnect to the leaderboard.</p>}
-      <button ref={restartRef} className={saved || !canSave ? "primary-button" : "text-button"} type="button" onClick={onRestart} disabled={submitting || starting}>
+      ) : (
+        <p className="result-note">
+          This was a practice run. Start again to reconnect to the leaderboard.
+        </p>
+      )}
+      <button
+        ref={restartRef}
+        className={saved || !canSave ? "primary-button" : "text-button"}
+        type="button"
+        onClick={onRestart}
+        disabled={submitting || starting}
+      >
         {starting ? "Saddling up…" : "Play again"} <span aria-hidden="true">↗</span>
       </button>
     </section>

@@ -12,7 +12,8 @@ const lint = (input: string) => {
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "src", "lint-probe.tsx"), input);
     return execFileSync(biome, ["lint", "--vcs-enabled=false", "--error-on-warnings", "src"], {
-      cwd, stdio: ["ignore", "pipe", "pipe"],
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
     });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -21,11 +22,15 @@ const lint = (input: string) => {
 
 describe("Biome quality gate", () => {
   test("accepts refresh triggers without dropping effect dependencies", () => {
-    expect(() => lint('import { useEffect } from "react"; export function useRefresh(key: number) { useEffect(() => { document.title = "ready"; }, [key]); }')).not.toThrow();
+    expect(() =>
+      lint(
+        'import { useEffect } from "react"; export function useRefresh(key: number) { useEffect(() => { document.title = "ready"; }, [key]); }',
+      ),
+    ).not.toThrow();
   });
 
   test.each([
-    'export function unused() { const value = 1; return 0; }',
+    "export function unused() { const value = 1; return 0; }",
     'import { useEffect } from "react"; export function useTitle(title: string) { useEffect(() => { document.title = title; }, []); }',
     'import { test } from "vitest"; test.only("focused", () => {});',
     'import { test } from "vitest"; test.skip("skipped", () => {});',

@@ -36,11 +36,7 @@ function createMockInput(dir: { x: number; y: number }): InputManager {
   return input;
 }
 
-function simulateFrame(
-  state: GameState,
-  input: InputManager,
-  dt: number,
-): void {
+function simulateFrame(state: GameState, input: InputManager, dt: number): void {
   if (state.phase !== "playing") return;
   state.time += dt;
 

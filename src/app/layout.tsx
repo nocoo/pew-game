@@ -9,7 +9,8 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   title: "Pew Game — Prairie Shooter",
-  description: "Three lives. Endless waves. A pocket-sized pixel western with an all-time leaderboard. Play Pew Game in your browser.",
+  description:
+    "Three lives. Endless waves. A pocket-sized pixel western with an all-time leaderboard. Play Pew Game in your browser.",
   metadataBase: new URL("https://pew.hexly.ai"),
   openGraph: {
     title: "Pew Game — Prairie Shooter",
@@ -26,9 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">
-        {children}
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

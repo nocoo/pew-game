@@ -10,7 +10,7 @@
     "deploy": "bun run build && wrangler d1 migrations apply pew-game --env '' --remote && wrangler deploy --env ''",
     "deploy:check": "wrangler deploy --env '' --dry-run",
     "types": "mkdir -p .wrangler && wrangler types .wrangler/types.d.ts --env ''",
-    "lint": "biome lint --error-on-warnings .",
+    "lint": "biome check --error-on-warnings .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run src/__tests__/e2e src/__tests__/integration",
