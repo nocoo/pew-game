@@ -19,7 +19,7 @@ bun run test:coverage # L1: Vitest v8 >= 95% (4 metrics)
 bun run test:e2e      # L3: Vitest integration + game-loop on real local D1
 bunx playwright install chromium
 bun run test:e2e:bdd  # L4: build + Playwright on local Worker/SQLite
-bun run deploy:check  # Wrangler dry-run packaging check only
+bun run deploy:check  # P1: Wrangler dry-run packaging check (reuses B1 in CI)
 ```
 
 ## Invariants
@@ -42,7 +42,7 @@ bun run deploy:check  # Wrangler dry-run packaging check only
 Follows `system1-quality`; CI slots and pinned `base-ci` revision live in `.github/workflows/quality-slots.yml` (`quality / Z1: Gate` required on `main`). Status vocabulary: `enforced`, `planned`, `manual`, `N/A`.
 
 - **Thresholds & scope**: Zero warnings/errors and no focused/skipped tests. `L1` enforces 95%×4 on selected `src/game/`, `src/lib/`, and `worker/index.ts` files in `vitest.config.ts`.
-- **Exceptions / gaps**: `L2 Runtime` is `N/A` (Worker bindings covered by `L3`/`L4`); `P1 Package` is `N/A` (not published to npm); docs/screenshot sync is `manual`.
+- **Exceptions / gaps**: `L2 Runtime` is `N/A` (Worker bindings covered by `L3`/`L4`); `P1 Package` runs `bun run deploy:check` reusing `B1` (`enforced`); `L4` reuses `B1` (`out/`); docs/screenshot sync is `manual`.
 - **L3 boundary**: `test:e2e` invokes Worker handlers directly on real local D1, not HTTP; `L4` (`test:e2e:bdd`) tests real HTTP browser flows without a full API-inventory HTTP gate.
 - **Pre-commit**: Installed via `bun run prepare` (`.husky/`). Gates a `git checkout-index` snapshot: staged `gitleaks` (`G1`), lockfile/worktree match, `S1`, `S2`, `L1` (`coverage/` required).
 - **Pre-push**: Runs `build`, `test`, `lint`, `test:e2e`, and `osv-scanner` (`G2`) on the working tree; stdin pushed-ref checks are `planned`. Missing scanners fail the gate; never bypass hooks.
