@@ -34,12 +34,12 @@ bun run deploy:check  # P1: Wrangler dry-run packaging check (reuses B1 in CI)
 - Preserve 320×320 coordinates, 640×640 backing canvas, independent game loop, walnut/brass identity, and save/practice rules in [02-game-contract.md](docs/02-game-contract.md).
 - A failed save retains the original score, name, and session for retry; only an explicit new game may discard an unsaved ranked score.
 - Keep ZH/EN README controls and `assets/screenshots/arcade-desktop.png` aligned. Brand/logo updates follow [01-logo-usage.md](docs/01-logo-usage.md) and the Hexly onboarding/archive workflow.
-- Authorized releases bump patch by default, sync `package.json` version, and await exact-commit `quality / Z1: Gate` before `.github/workflows/release.yml` or `bun run deploy`.
+- Authorized releases bump patch by default, sync `package.json` version, and await exact-commit `quality / Z1: Gate` in `.github/workflows/pipeline.yml` (`D1`–`D5` Worker deploy reusing `B1` `b1-build` -> `out/` on `main` push) or `bun run deploy`.
 - `bun run deploy` builds, applies prod D1 migrations, and deploys while keeping `ANTICHEAT_SECRET` stable; verify homepage, `/api/live`, read-only scores, and Hexly catalogue/status.
 
 ## Quality & Local Gates
 
-Follows `system1-quality`; CI slots and pinned `base-ci` revision live in `.github/workflows/quality-slots.yml` (`quality / Z1: Gate` required on `main`). Status vocabulary: `enforced`, `planned`, `manual`, `N/A`.
+Follows `system1-quality`; CI slots and pinned `base-ci` revision live in `.github/workflows/quality-slots.yml` (called alongside `D1`–`D5` Worker deploy by `.github/workflows/pipeline.yml`; `quality / Z1: Gate` required on `main`). Status vocabulary: `enforced`, `planned`, `manual`, `N/A`.
 
 - **Thresholds & scope**: Zero warnings/errors and no focused/skipped tests. `L1` enforces 95%×4 on selected `src/game/`, `src/lib/`, and `worker/index.ts` files in `vitest.config.ts`.
 - **Exceptions / gaps**: `L2 Runtime` is `N/A` (Worker bindings covered by `L3`/`L4`); `P1 Package` runs `bun run deploy:check` reusing `B1` (`enforced`); `L4` reuses `B1` (`out/`); docs/screenshot sync is `manual`.
