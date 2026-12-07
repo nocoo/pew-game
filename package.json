@@ -19,14 +19,14 @@
     "typecheck": "bun run types && tsc --noEmit && tsc --project tsconfig.worker.json"
   },
   "dependencies": {
-    "next": "16.4.6",
+    "next": "16.5.0",
     "postcss": "^8.5.34",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@playwright/test": "1.65.1",
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.11",
     "@types/react": "^19.3.3",
@@ -36,7 +36,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.156.0"
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "baseline-browser-mapping": "^2.11.0",
