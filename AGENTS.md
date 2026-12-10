@@ -5,9 +5,10 @@ Docs: [README](README.md) · [EN](docs/README.en.md) · [Game](docs/02-game-cont
 
 ## Commands & Pitfalls
 
-- `bun run dev` (`pew-game.dev.hexly.ai` -> `:7050`) builds `out/` once; rebuild edits explicitly (`bun run start` serves `out/`).
-- Local keys auto-generate in `.dev.vars.*`; run `bun run types` for `.wrangler/types.d.ts` (never hand-write).
-- `bun run test:e2e` invokes Worker handlers directly on temp D1 (not HTTP); `bun run test:e2e:bdd` needs Playwright Chromium.
+- `bun run dev` (`pew-game.dev.hexly.ai` -> `:7050`) builds `out/` + `.cloudflare/output` once and runs `vite --mode local` via `scripts/local-worker.ts`; rebuild edits explicitly (`bun run start` serves existing `out/`).
+- Local keys auto-generate in `.dev.vars.*`; run `bun run types` (`cf workers types`) for `.cloudflare/types/index.d.ts` (never hand-write).
+- Build & deploy via Cloudflare CLI (`cf@1.0.0`, `cloudflare.config.ts`, `vite.config.mts`): `bun run build` (`next build && vite build` -> `.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run deploy` (`cf d1 migrations apply 45af91ca-2d7d-4fdd-9370-50931d1c88be --dir migrations && cf deploy --prebuilt`).
+- `bun run test:e2e` invokes Worker handlers directly on temp Miniflare D1 (not HTTP); `bun run test:e2e:bdd` needs Playwright Chromium.
 
 ## Invariants
 
@@ -30,8 +31,8 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 | Lane | State | Boundary |
 | --- | --- | --- |
-| Dev | `:7050` (`:8050`), `.wrangler/dev` | Local D1 (`...0001`), `.dev.vars.local` |
-| L4 | `:27050` (`:28050`), `.wrangler/browser` | Test D1 (`...0002`), `.dev.vars.test`; reset/run |
-| Prod | `https://pew.hexly.ai` | Permanent rankings; read-only unless authorized |
+| Dev | `:7050` (`:8050`), `.cloudflare/dev` | Local D1 (`00000000-0000-4000-8000-000000000001`), `.dev.vars.local` |
+| L4 | `:27050` (`:28050`), `.cloudflare/browser` | Test D1 (`00000000-0000-4000-8000-000000000002`), `.dev.vars.test`; reset/run |
+| Prod | `https://pew.hexly.ai` | Permanent rankings (`45af91ca-2d7d-4fdd-9370-50931d1c88be`); read-only unless authorized |
 
 - Keep Caddy, `scripts/local-worker.ts`, and `playwright.config.ts` ports aligned.

@@ -67,9 +67,9 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-`bun run dev` builds the static pages and starts the Wrangler Worker at `http://127.0.0.1:7050`. Local ports are allocated through nmem. Caddy serves local HTTPS at [pew-game.dev.hexly.ai](https://pew-game.dev.hexly.ai), proxying directly to that Worker. The development inspector uses port `8050`. Query nmem before changing ports and update Caddy to match.
+`bun run dev` builds the static pages and starts the local Cloudflare Worker (via `@cloudflare/vite-plugin`) at `http://127.0.0.1:7050`. Local ports are allocated through nmem. Caddy serves local HTTPS at [pew-game.dev.hexly.ai](https://pew-game.dev.hexly.ai), proxying directly to that Worker. The development inspector uses port `8050`. Query nmem before changing ports and update Caddy to match.
 
-Rankings use Wrangler's local SQLite D1 in `.wrangler/dev`. The first start applies migrations and generates an independent local signing key in `.dev.vars.local`. Local configuration uses fake database IDs and forces local execution; it never reads or changes production rankings. After frontend edits, run `bun run build` and refresh. Wrangler reloads Worker edits automatically. Use `bun run start` to serve an existing build.
+Rankings use local SQLite D1 in `.cloudflare/dev`. The first start applies migrations via `cf d1 migrations apply --local` and generates an independent local signing key in `.dev.vars.local`. Local configuration uses fake database IDs and forces local execution; it never reads or changes production rankings. After frontend edits, run `bun run build` and refresh. Worker edits reload automatically. Use `bun run start` to serve an existing build.
 
 ```bash
 bun run typecheck       # Generate Worker Env types; check frontend and Worker
@@ -80,13 +80,13 @@ bun run test:e2e:bdd    # Build and test real gameplay and ranking in a browser
 
 ## Deployment
 
-The site is [pew.hexly.ai](https://pew.hexly.ai). The Cloudflare Worker and its independent D1 database are both named `pew-game`. [wrangler.jsonc](../wrangler.jsonc) owns the binding and custom domain. This game is separate from `nocoo/pew` and `pew.md`, and does not share the `hexly-status` database.
+The site is [pew.hexly.ai](https://pew.hexly.ai). The Cloudflare Worker and its independent D1 database are both named `pew-game`. [cloudflare.config.ts](../cloudflare.config.ts) owns the binding and custom domain. This game is separate from `nocoo/pew` and `pew.md`, and does not share the `hexly-status` database.
 
-Log in to the intended Cloudflare account and set an independently generated random signing key of at least 32 characters using the interactive command. Existing deployments do not need a new key for each release; rotating it invalidates tokens for games in progress.
+Log in to the intended Cloudflare account with the Cloudflare CLI (`cf`) and set an independently generated random signing key of at least 32 characters using the interactive command. Existing deployments do not need a new key for each release; rotating it invalidates tokens for games in progress.
 
 ```bash
-bunx wrangler login
-bunx wrangler secret put ANTICHEAT_SECRET --env ""
+bunx cf auth login
+bunx cf workers secrets update ANTICHEAT_SECRET --worker pew-game
 ```
 
 After repository quality checks and GitHub CI pass:
@@ -108,7 +108,7 @@ Public `GET /api/live` queries the actual `scores` table and checks signing-key 
 | Game-loop and Worker/D1 integration | `bun run test:e2e` |
 | Browser gameplay and ranking persistence | `bun run test:e2e:bdd` |
 
-Install Chromium with `bunx playwright install chromium` before browser tests. Playwright serves the static export and real Worker APIs on nmem-allocated port `27050`, with inspector port `28050`, using a separate SQLite D1 in `.wrangler/browser`. Only this local browser database is reset at test startup. Browser tests cover a complete game, retrying a failed save, rankings after reload, leaderboard error recovery, keyboard start, practice mode, responsive layout, and touch buttons. D1 integration tests use temporary SQLite directories and cover migrations, ranking, lost-response retries, concurrent and conflicting submissions, runtime restarts, write rollbacks, and health responses; they delete their temporary data afterward.
+Install Chromium with `bunx playwright install chromium` before browser tests. Playwright serves the static export and real Worker APIs on nmem-allocated port `27050`, with inspector port `28050`, using a separate SQLite D1 in `.cloudflare/browser`. Only this local browser database is reset at test startup. Browser tests cover a complete game, retrying a failed save, rankings after reload, leaderboard error recovery, keyboard start, practice mode, responsive layout, and touch buttons. D1 integration tests use temporary SQLite directories and cover migrations, ranking, lost-response retries, concurrent and conflicting submissions, runtime restarts, write rollbacks, and health responses; they delete their temporary data afterward.
 
 ```text
 src/game/          Input, game loop, pixel drawing, and combat rules

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["worker/**/*.ts", "src/lib/**/*.ts", ".wrangler/types.d.ts"]
+  "include": ["worker/**/*.ts", "src/lib/**/*.ts", ".cloudflare/types/index.d.ts"]
 }

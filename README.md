@@ -67,9 +67,9 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-`bun run dev` 构建静态页面并在 `http://127.0.0.1:7050` 启动 Wrangler Worker。本机端口通过 nmem 分配；Caddy 将 [pew-game.dev.hexly.ai](https://pew-game.dev.hexly.ai) 直接反向代理到这个 Worker，提供本地 HTTPS。开发调试端口为 `8050`。变更端口前先查询 nmem，并同步 Caddy 配置。
+`bun run dev` 构建静态页面并在 `http://127.0.0.1:7050` 启动本地 Cloudflare Worker（基于 `@cloudflare/vite-plugin`）。本机端口通过 nmem 分配；Caddy 将 [pew-game.dev.hexly.ai](https://pew-game.dev.hexly.ai) 直接反向代理到这个 Worker，提供本地 HTTPS。开发调试端口为 `8050`。变更端口前先查询 nmem，并同步 Caddy 配置。
 
-排名使用 Wrangler 的本地 SQLite D1，保存在 `.wrangler/dev`；首次启动自动应用 migrations 并生成独立的本地签名密钥 `.dev.vars.local`。本地配置使用假的 D1 ID，所有命令强制本地运行，不读写线上排名。前端修改后执行 `bun run build` 并刷新；Worker 修改会由 Wrangler 自动重新加载。已有构建可直接用 `bun run start` 启动。
+排名使用本地 SQLite D1，保存在 `.cloudflare/dev`；首次启动自动通过 `cf d1 migrations apply --local` 应用 migrations 并生成独立的本地签名密钥 `.dev.vars.local`。本地配置使用假的 D1 ID，所有命令强制本地运行，不读写线上排名。前端修改后执行 `bun run build` 并刷新；Worker 修改会自动重新加载。已有构建可直接用 `bun run start` 启动。
 
 ```bash
 bun run typecheck       # 生成 Worker Env 类型，检查前端和 Worker
@@ -80,13 +80,13 @@ bun run test:e2e:bdd    # 构建静态页面并进行真实浏览器游戏/排�
 
 ## 部署
 
-站点为 [pew.hexly.ai](https://pew.hexly.ai)。Cloudflare Worker 与独立 D1 数据库均命名为 `pew-game`，资源绑定和域名由 [wrangler.jsonc](wrangler.jsonc) 管理。这个游戏与 `nocoo/pew`、`pew.md` 是不同项目；也不共用 `hexly-status` 数据库。
+站点为 [pew.hexly.ai](https://pew.hexly.ai)。Cloudflare Worker 与独立 D1 数据库均命名为 `pew-game`，资源绑定和域名由 [cloudflare.config.ts](cloudflare.config.ts) 管理。这个游戏与 `nocoo/pew`、`pew.md` 是不同项目；也不共用 `hexly-status` 数据库。
 
-先用 Wrangler 登录对应账号，并通过交互式命令设置至少 32 字符的独立随机签名密钥。已有部署无需重复更换密钥，更换会使当前对局 token 失效。
+先用 Cloudflare CLI（`cf`）登录对应账号，并通过交互式命令设置至少 32 字符的独立随机签名密钥。已有部署无需重复更换密钥，更换会使当前对局 token 失效。
 
 ```bash
-bunx wrangler login
-bunx wrangler secret put ANTICHEAT_SECRET --env ""
+bunx cf auth login
+bunx cf workers secrets update ANTICHEAT_SECRET --worker pew-game
 ```
 
 通过仓库质量检查并等待 GitHub CI 成功后部署：
@@ -108,7 +108,7 @@ Worker Static Assets 直接分发导出页面，`/api/*` 由原生 Worker 处理
 | 游戏循环与 Worker/D1 集成测试 | `bun run test:e2e` |
 | 浏览器游戏与排名保存 | `bun run test:e2e:bdd` |
 
-浏览器测试前执行 `bunx playwright install chromium`。Playwright 使用 nmem 分配的端口 `27050` 启动静态导出页面及真实 Worker API，调试端口为 `28050`，使用独立的 `.wrangler/browser` SQLite D1；每次测试开始只重置这份本地测试数据。浏览器用例覆盖真实对局结束、保存失败后重试、刷新后的排名持久性，以及排行榜故障重试、键盘开始、练习模式、响应式布局和触屏按钮。D1 集成测试另外使用临时 SQLite 目录，验证迁移、排序、响应丢失后的重试、并发与冲突提交、运行时重启、写入回滚和健康状态，结束后删除临时数据。
+浏览器测试前执行 `bunx playwright install chromium`。Playwright 使用 nmem 分配的端口 `27050` 启动静态导出页面及真实 Worker API，调试端口为 `28050`，使用独立的 `.cloudflare/browser` SQLite D1；每次测试开始只重置这份本地测试数据。浏览器用例覆盖真实对局结束、保存失败后重试、刷新后的排名持久性，以及排行榜故障重试、键盘开始、练习模式、响应式布局和触屏按钮。D1 集成测试另外使用临时 SQLite 目录，验证迁移、排序、响应丢失后的重试、并发与冲突提交、运行时重启、写入回滚和健康状态，结束后删除临时数据。
 
 ```text
 src/game/          输入、游戏循环、像素绘图与战斗规则

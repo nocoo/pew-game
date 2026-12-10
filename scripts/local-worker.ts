@@ -1,22 +1,25 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+import cloudflareConfig from "../cloudflare.config";
 
 const profile = process.argv[2] ?? "dev";
 if (!["dev", "test"].includes(profile)) throw new Error("Expected dev or test");
 const environment = profile === "dev" ? "local" : "test";
-const directory = profile === "dev" ? ".wrangler/dev" : ".wrangler/browser";
+const directory = profile === "dev" ? ".cloudflare/dev" : ".cloudflare/browser";
 const port = profile === "dev" ? 7050 : 27050;
-const config = JSON.parse(await readFile("wrangler.jsonc", "utf8"));
-const local = config.env[environment];
+const resolved = cloudflareConfig({ mode: environment, isPreview: false });
+const { worker } = resolved;
+const db = worker.env.DB;
 if (
-  local.routes.length ||
-  local.d1_databases.some(
-    (db: { remote?: boolean; database_id: string }) =>
-      db.remote || !/^00000000-0000-0000-0000-00000000000[12]$/.test(db.database_id),
-  )
-)
+  worker.domains.length > 0 ||
+  db.type !== "d1" ||
+  db.dev?.remote !== false ||
+  !db.id ||
+  !/^00000000-0000-4000-8000-00000000000[12]$/.test(db.id)
+) {
   throw new Error("Local development requires isolated fake D1 bindings");
+}
 
 // Local-only keys are generated once and never printed or stored in config.
 try {
@@ -33,46 +36,38 @@ try {
 }
 if (profile === "test") await rm(directory, { recursive: true, force: true });
 
-const wrangler = ["node_modules/wrangler/bin/wrangler.js"];
-const childEnv = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const migration = spawnSync(
-  "node",
+  "node_modules/.bin/cf",
   [
-    ...wrangler,
     "d1",
     "migrations",
     "apply",
-    local.d1_databases[0].database_name,
-    "--env",
+    db.id,
+    "--mode",
     environment,
     "--local",
     "--persist-to",
     directory,
+    "--dir",
+    "migrations",
   ],
-  { stdio: "inherit", env: { ...childEnv, CI: "true" } },
+  { stdio: "inherit", env: { ...process.env, CI: "true" } },
 );
 if (migration.error) throw migration.error;
 if (migration.status !== 0) process.exit(migration.status ?? 1);
 
 console.info(`Local SQLite D1: ${directory}; no production rankings are read or changed.`);
 const child = spawn(
-  "node",
-  [
-    ...wrangler,
-    "dev",
-    "--env",
-    environment,
-    "--local",
-    "--ip",
-    "127.0.0.1",
-    "--port",
-    String(port),
-    "--inspector-port",
-    String(port + 1000),
-    "--persist-to",
-    directory,
-  ],
-  { stdio: "inherit", env: childEnv },
+  "node_modules/.bin/vite",
+  ["--mode", environment, "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+  {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      PEW_GAME_PERSIST_PATH: directory,
+      PEW_GAME_INSPECTOR_PORT: String(port + 1000),
+    },
+  },
 );
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => {

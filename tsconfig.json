@@ -24,7 +24,7 @@
   },
   "include": [
     "next-env.d.ts",
-    ".wrangler/types.d.ts",
+    ".cloudflare/types/index.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",

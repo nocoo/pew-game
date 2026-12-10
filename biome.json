@@ -11,7 +11,7 @@
       "worker/**/*.ts",
       "scripts/**/*.ts",
       "e2e/**/*.ts",
-      "*.{ts,mjs,json}"
+      "*.{ts,mts,mjs,json}"
     ]
   },
   "formatter": {

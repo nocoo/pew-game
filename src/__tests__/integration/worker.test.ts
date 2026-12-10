@@ -1,22 +1,26 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Miniflare } from "miniflare";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import cloudflareConfig from "../../../cloudflare.config";
 import worker from "../../../worker/index";
 import type { ScoreSubmission } from "@/lib/anticheat";
 import type { ScoreRow } from "@/lib/db";
 import { APP_VERSION } from "@/lib/version";
 
 const SECRET = "integration-test-only-secret-never-used-in-production";
+const TEST_DB_ID = "00000000-0000-4000-8000-000000000002";
 let directory: string;
-let proxy: PlatformProxy<Cloudflare.TestEnv>;
-let emptyProxy: PlatformProxy<Cloudflare.TestEnv>;
+let mf: Miniflare;
+let emptyMf: Miniflare;
+let db: D1Database;
+let emptyDb: D1Database;
 let env: Env;
 
 function bindings(): Env {
   return {
-    DB: proxy.env.DB,
+    DB: db,
     ANTICHEAT_SECRET: SECRET,
     ASSETS: {
       fetch: async () => new Response("static asset"),
@@ -27,14 +31,32 @@ function bindings(): Env {
   };
 }
 
-async function openDatabase() {
-  return getPlatformProxy<Cloudflare.TestEnv>({
-    configPath: "wrangler.jsonc",
-    environment: "test",
-    envFiles: [],
-    remoteBindings: false,
-    persist: { path: directory },
+async function openDatabase(persist?: string) {
+  const instance = new Miniflare({
+    ...(persist ? { resourcePersistencePath: persist } : {}),
+    workers: [
+      {
+        config: {
+          name: "pew-game-test",
+          compatibilityDate: "2026-09-11",
+          env: {
+            DB: { type: "d1", id: TEST_DB_ID },
+          },
+          manifest: {
+            mainModule: "index.mjs",
+            modules: {
+              "index.mjs": {
+                type: "esm",
+                contents: "export default { fetch() { return new Response(); } };",
+              },
+            },
+          },
+        },
+      },
+    ],
   });
+  const database = (await instance.getD1Database("DB")) as unknown as D1Database;
+  return { instance, database };
 }
 
 async function call(path: string, init?: RequestInit, target = env) {
@@ -67,42 +89,47 @@ async function submission(overrides: Partial<ScoreSubmission> = {}): Promise<Sco
   }
 }
 
-describe("Worker APIs with real local Wrangler SQLite D1", () => {
+describe("Worker APIs with real local Miniflare SQLite D1", () => {
   beforeAll(async () => {
-    const config = JSON.parse(await readFile("wrangler.jsonc", "utf8"));
-    expect(config.d1_databases[0].database_name).toBe("pew-game");
-    for (const name of ["local", "test"]) {
-      expect(config.env[name].routes).toEqual([]);
-      expect(config.env[name].d1_databases[0].database_id).toMatch(/^00000000-/);
-      expect(config.env[name].d1_databases[0].remote).not.toBe(true);
+    const prod = cloudflareConfig({ mode: undefined, isPreview: false }).worker;
+    expect(prod.env.DB).toMatchObject({ type: "d1", name: "pew-game" });
+    for (const mode of ["local", "test"]) {
+      const target = cloudflareConfig({ mode, isPreview: false }).worker;
+      expect(target.domains).toEqual([]);
+      expect(target.env.DB).toMatchObject({
+        type: "d1",
+        dev: { remote: false },
+      });
+      const targetDb = target.env.DB;
+      expect(targetDb.type === "d1" ? targetDb.id : "").toMatch(
+        /^00000000-0000-4000-8000-00000000000[12]$/,
+      );
     }
     directory = await mkdtemp(join(tmpdir(), "pew-game-d1-test-"));
-    proxy = await openDatabase();
+    const opened = await openDatabase(directory);
+    mf = opened.instance;
+    db = opened.database;
     const migration = await readFile("migrations/0001_scores.sql", "utf8");
-    await proxy.env.DB.batch(
+    await db.batch(
       migration
         .split(";")
         .filter((sql) => sql.trim())
-        .map((sql) => proxy.env.DB.prepare(sql)),
+        .map((sql) => db.prepare(sql)),
     );
-    emptyProxy = await getPlatformProxy<Cloudflare.TestEnv>({
-      configPath: "wrangler.jsonc",
-      environment: "test",
-      envFiles: [],
-      remoteBindings: false,
-      persist: false,
-    });
+    const emptyOpened = await openDatabase();
+    emptyMf = emptyOpened.instance;
+    emptyDb = emptyOpened.database;
   }, 30_000);
 
   afterAll(async () => {
-    await proxy?.dispose();
-    await emptyProxy?.dispose();
+    await mf?.dispose();
+    await emptyMf?.dispose();
     if (directory) await rm(directory, { recursive: true, force: true });
   });
 
   beforeEach(async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await proxy.env.DB.prepare("DELETE FROM scores").run();
+    await db.prepare("DELETE FROM scores").run();
     env = bindings();
   });
   afterEach(() => {
@@ -119,7 +146,7 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
     });
     expect(await (await call("/api/scores")).json()).toEqual([]);
 
-    const missingSchema = { ...env, DB: emptyProxy.env.DB };
+    const missingSchema = { ...env, DB: emptyDb };
     const unhealthy = await call("/api/live", undefined, missingSchema);
     expect(unhealthy.status).toBe(503);
     expect(await unhealthy.json()).toEqual({
@@ -223,8 +250,10 @@ describe("Worker APIs with real local Wrangler SQLite D1", () => {
   test("keeps rankings and idempotent saves across Worker/database-runtime restarts", async () => {
     const sub = await submission();
     const original = (await (await post(sub)).json()) as { inserted: ScoreRow; scores: ScoreRow[] };
-    await proxy.dispose();
-    proxy = await openDatabase();
+    await mf.dispose();
+    const reopened = await openDatabase(directory);
+    mf = reopened.instance;
+    db = reopened.database;
     env = bindings();
     const replay = await post(sub);
     expect(replay.status).toBe(201);
