@@ -11,8 +11,7 @@ export interface ScoreSubmission extends SessionToken {
 }
 
 export type ValidationResult =
-  | { valid: true; duration: number; submission: ScoreSubmission }
-  | { valid: false; error: string };
+  { valid: true; duration: number; submission: ScoreSubmission } | { valid: false; error: string };
 
 const encoder = new TextEncoder();
 
