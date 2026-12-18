@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.8 - 2026-12-18
+
+- Bump `nocoo/base-ci` to `v2026.27` (`a8a318475855`, Node.js `26.15.1`, CVE-2026-143945).
+
 ## v0.2.2 - 2026-10-01
 
 - Upgrade to stable TypeScript 7.0.2 and replace ESLint with Biome 2.5.15, without a preview compiler or legacy compatibility workspace.
