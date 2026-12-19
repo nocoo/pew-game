@@ -8,7 +8,9 @@ Docs: [README](README.md) · [EN](docs/README.en.md) · [Game](docs/02-game-cont
 - `bun run dev` (`pew-game.dev.hexly.ai` -> `:7050`) builds `out/` + `.cloudflare/output` once and runs `vite --mode local` via `scripts/local-worker.ts`; rebuild edits explicitly (`bun run start` serves existing `out/`).
 - Local keys auto-generate in `.dev.vars.*`; run `bun run types` (`cf workers types`) for `.cloudflare/types/index.d.ts` (never hand-write).
 - Build & deploy via Cloudflare CLI (`cf@1.0.0`, `cloudflare.config.ts`, `vite.config.mts`): `bun run build` (`next build && vite build` -> `.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run deploy` (`cf d1 migrations apply 45af91ca-2d7d-4fdd-9370-50931d1c88be --dir migrations && cf deploy --prebuilt`).
-- `bun run test:e2e` invokes Worker handlers directly on temp Miniflare D1 (not HTTP); `bun run test:e2e:bdd` needs Playwright Chromium.
+- `bun run check` runs `bun fmt --check --no-script`, `bun lint --no-script --max-warnings=0`, and `bun run typecheck` (`cf workers types`, `bun check --no-script`, `bun check --no-script -p tsconfig.worker.json`); `bun run format:write` / `bun run lint:fix` apply autofixes.
+- `bun run test` / `bun run test:coverage` run `bun test` on `src`; `bun run test:e2e` invokes Worker handlers directly on temp Miniflare D1 (not HTTP); `bun run test:e2e:bdd` needs Playwright Chromium.
+- `typescript@7.0.2` stays in `devDependencies` because Next.js 16.5.0 `next build` checks for the `typescript` package unconditionally (even with `ignoreBuildErrors: true`); local/CI typechecking runs via `bun check --no-script`.
 
 ## Invariants
 
@@ -25,7 +27,8 @@ Docs: [README](README.md) · [EN](docs/README.en.md) · [Game](docs/02-game-cont
 
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)).
 
-- `L2 Runtime`: `N/A` (covered by `L3`/`L4`); `L1` enforces 95%×4 on `src/game/`, `src/lib/`, `worker/index.ts`; docs/screenshot sync is `manual`.
+- `L2 Runtime`: `N/A` (covered by `L3`/`L4`); `L1` enforces aggregate LCOV >=90% lines/functions (`lcov_gate.ts`, no `BRF/BRH` branch records in Bun 1.5.0, `/* v8 ignore */` ignored) with `source-globs` covering `src/game/*.ts`, `src/lib/*.ts`, `worker/index.ts` (excluding `types.ts`, `version.ts`, `engine.ts`, `input.ts`, `sprites.ts`); docs/screenshot sync is `manual`.
+- `bun lint` lacks Biome's `css/*`, `html/*`, `performance/noDelete`, and `security/noSecrets` rules (`noSecrets` is enforced by G1 `gitleaks` and `.githooks/pre-commit`); `bun fmt` ignores `assets/brand/**`, `src/app/globals.css`, Markdown, TOML, YAML, `bun.lock`, and `.github/workflows/**`.
 
 ## Resources & Isolation
 

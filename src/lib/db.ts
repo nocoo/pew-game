@@ -23,11 +23,13 @@ export async function insertScore(db: D1Database, sub: ScoreSubmission, duration
   // A matching retry returns the original row; the no-op update preserves its fields.
   const [inserted, scores] = await db.batch<ScoreRow>([
     db
-      .prepare(`INSERT INTO scores (name, score, wave, duration, session_id)
+      .prepare(
+        `INSERT INTO scores (name, score, wave, duration, session_id)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(session_id) DO UPDATE SET session_id = excluded.session_id
       WHERE scores.name = excluded.name AND scores.score = excluded.score AND scores.wave = excluded.wave
-      RETURNING ${columns}`)
+      RETURNING ${columns}`,
+      )
       .bind(sub.name, sub.score, sub.wave, duration, sub.sessionId),
     db.prepare(ranking),
   ]);

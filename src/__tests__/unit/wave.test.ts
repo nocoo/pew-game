@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect } from "bun:test";
 import { createWaveState, startNextWave, updateWave, getEnemyTypeForWave } from "@/game/wave";
 
 describe("wave", () => {

@@ -1,21 +1,23 @@
 import { createHmac } from "node:crypto";
-import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, test, expect, beforeEach, afterEach, vi } from "bun:test";
 import { createSessionToken, validateSubmission } from "@/lib/anticheat";
 import type { ScoreSubmission } from "@/lib/anticheat";
 
 const SECRET = "unit-test-only-secret-never-used-in-production";
 const START = Date.UTC(2026, 8, 1);
 
+let dateNowSpy: ReturnType<typeof vi.spyOn<typeof Date, "now">>;
+
 async function submission(overrides: Partial<ScoreSubmission> = {}): Promise<ScoreSubmission> {
-  vi.mocked(Date.now).mockReturnValue(START);
+  dateNowSpy.mockReturnValue(START);
   const session = await createSessionToken(SECRET);
-  vi.mocked(Date.now).mockReturnValue(START + 30_000);
+  dateNowSpy.mockReturnValue(START + 30_000);
   return { ...session, name: "ACE", score: 100, wave: 3, ...overrides };
 }
 
 describe("stateless score validation", () => {
   beforeEach(() => {
-    vi.spyOn(Date, "now").mockReturnValue(START);
+    dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(START);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -34,7 +36,7 @@ describe("stateless score validation", () => {
 
   test("normalizes names and does not consume sessions before D1 saves a score", async () => {
     const sub = await submission({ name: "  aCe9  " });
-    const expected = { valid: true, duration: 30, submission: { ...sub, name: "ACE9" } };
+    const expected = { valid: true as const, duration: 30, submission: { ...sub, name: "ACE9" } };
     expect(await validateSubmission(sub, SECRET)).toEqual(expected);
     expect(await validateSubmission(sub, SECRET)).toEqual(expected);
   });
@@ -61,15 +63,14 @@ describe("stateless score validation", () => {
     });
   });
 
-  test.each([null, undefined, [], "hello", 1, false])(
-    "rejects non-object JSON %j",
-    async (value) => {
+  test("rejects non-object JSON values", async () => {
+    for (const value of [null, undefined, [], "hello", 1, false]) {
       expect(await validateSubmission(value, SECRET)).toEqual({
         valid: false,
         error: "invalid submission",
       });
-    },
-  );
+    }
+  });
 
   test("rejects invalid name types and ASCII name boundaries", async () => {
     const sub = await submission();
@@ -149,13 +150,13 @@ describe("stateless score validation", () => {
   test("rejects games shorter than two seconds and future start times", async () => {
     const sub = await submission();
     for (const elapsed of [-1000, 0, 1999]) {
-      vi.mocked(Date.now).mockReturnValue(START + elapsed);
+      dateNowSpy.mockReturnValue(START + elapsed);
       expect(await validateSubmission(sub, SECRET)).toEqual({
         valid: false,
         error: "game too short",
       });
     }
-    vi.mocked(Date.now).mockReturnValue(START + 2000);
+    dateNowSpy.mockReturnValue(START + 2000);
     expect((await validateSubmission(sub, SECRET)).valid).toBe(true);
   });
 

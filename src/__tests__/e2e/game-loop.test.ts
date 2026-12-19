@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect } from "bun:test";
 import { createPlayer, updatePlayer, hitPlayer } from "@/game/player";
 import { updateBullets, pruneDeadBullets } from "@/game/bullet";
 import { createEnemy, updateEnemies, damageEnemy, pruneDeadEnemies } from "@/game/enemy";

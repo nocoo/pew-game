@@ -1,17 +1,17 @@
+import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { describe, expect, test } from "vitest";
+import { join } from "node:path";
 
-const biome = resolve("node_modules/.bin/biome");
 const lint = (input: string) => {
   const cwd = mkdtempSync(join(tmpdir(), "pew-lint-"));
   try {
-    copyFileSync("biome.json", join(cwd, "biome.json"));
+    copyFileSync("bunfig.toml", join(cwd, "bunfig.toml"));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { react: "19.3.1" } }));
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "src", "lint-probe.tsx"), input);
-    return execFileSync(biome, ["lint", "--vcs-enabled=false", "--error-on-warnings", "src"], {
+    return execFileSync("bun", ["lint", "--no-script", "--max-warnings=0", "src"], {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -20,7 +20,7 @@ const lint = (input: string) => {
   }
 };
 
-describe("Biome quality gate", () => {
+describe("Bun lint quality gate", () => {
   test("accepts refresh triggers without dropping effect dependencies", () => {
     expect(() =>
       lint(
@@ -29,12 +29,14 @@ describe("Biome quality gate", () => {
     ).not.toThrow();
   });
 
-  test.each([
-    "export function unused() { const value = 1; return 0; }",
-    'import { useEffect } from "react"; export function useTitle(title: string) { useEffect(() => { document.title = title; }, []); }',
-    'import { test } from "vitest"; test.only("focused", () => {});',
-    'import { test } from "vitest"; test.skip("skipped", () => {});',
-  ])("rejects invalid source: %s", (input) => {
-    expect(() => lint(input)).toThrow();
+  test("rejects invalid source snippets", () => {
+    for (const input of [
+      "export function unused() { const value = 1; return 0; }",
+      'import { useEffect } from "react"; export function useTitle(title: string) { useEffect(() => { document.title = title; }, []); }',
+      'import { test } from "bun:test"; test.only("focused", () => {});',
+      'import { test } from "bun:test"; test.skip("skipped", () => {});',
+    ]) {
+      expect(() => lint(input)).toThrow();
+    }
   });
 });

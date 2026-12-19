@@ -2,21 +2,24 @@
   "name": "pew-game",
   "version": "0.2.8",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "scripts": {
-    "prepare": "husky",
     "dev": "bun run build && bun scripts/local-worker.ts dev",
     "build": "bun run types && next build && vite build",
     "start": "bun scripts/local-worker.ts dev",
     "deploy": "bun run build && cf d1 migrations apply 45af91ca-2d7d-4fdd-9370-50931d1c88be --dir migrations && cf deploy --prebuilt",
     "deploy:check": "cf deploy --prebuilt --dry-run",
     "types": "cf workers types",
-    "lint": "biome check --error-on-warnings .",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "vitest run src/__tests__/e2e src/__tests__/integration",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "lint:fix": "bun lint --no-script --fix",
+    "format": "bun fmt --check --no-script",
+    "format:write": "bun fmt --no-script",
+    "test": "bun test src",
+    "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage src",
+    "test:e2e": "bun test src/__tests__/e2e src/__tests__/integration",
     "test:e2e:bdd": "bun run build && playwright test",
-    "check": "bun run lint && bun run test",
-    "typecheck": "bun run types && tsc --noEmit && tsc --project tsconfig.worker.json"
+    "check": "bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun run typecheck",
+    "typecheck": "bun run types && bun check --no-script && bun check --no-script -p tsconfig.worker.json"
   },
   "dependencies": {
     "next": "16.5.0",
@@ -25,20 +28,17 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
     "@cloudflare/vite-plugin": "2.0.0",
     "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "4.3.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitest/coverage-v8": "5.1.2",
     "cf": "1.1.0",
-    "husky": "^9.1.7",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vite": "8.4.1"
   },
   "overrides": {
     "baseline-browser-mapping": "^2.11.0",
