@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.9 - 2026-12-19
+
+- Migrate from Biome 2.6.11, Vitest 5.1.2 (`@vitest/coverage-v8`), and Husky 9.1.7 to the Bun 1.5.0 native toolchain (`bun fmt`, `bun lint`, `bun check`, `bun test`, `bunfig.toml`, and `.githooks/`).
+- Add `@types/bun` 1.5.0 and pin `packageManager` to `bun@1.5.0`.
+- Update `pipeline.yml` and `quality-slots.yml` to `nocoo/base-ci` `v2026.28` (`75d55d94f2e5`) using Bun `1.5.0` native check and lint actions.
+- Update test suites, `src/lib/db.ts` formatting, `AGENTS.md`, and `docs/03-typescript-toolchain.md` for the Bun native toolchain.
+
 ## v0.2.8 - 2026-12-18
 
 - Bump `nocoo/base-ci` to `v2026.27` (`a8a318475855`, Node.js `26.15.1`, CVE-2026-143945).
