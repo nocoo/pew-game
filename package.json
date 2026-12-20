@@ -22,7 +22,7 @@
     "typecheck": "bun run types && bun check --no-script && bun check --no-script -p tsconfig.worker.json"
   },
   "dependencies": {
-    "next": "16.5.0",
+    "next": "16.5.3",
     "postcss": "^8.5.35",
     "react": "19.3.1",
     "react-dom": "19.3.1"
