@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.10 - 2026-12-29
+
+- Harden `/api/live` per `system1-live` (B2): replace business-table `scores` query with `SELECT 1 AS ok`, add explicit `!env.DB` check and shared 2,000 ms `withDeadline` timeout, return HTTP `503` `status: "down"` with `checks: { db, config }` and `console.error`, and set `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`.
+- Update `docs/02-game-contract.md`, Worker integration tests, and CD smoke verification to cover the hardened `/api/live` contract.
+- Include recent dependency upgrades (`next` `16.5.3`, `vite` `8.4.6`, `@cloudflare/vite-plugin` `2.2.3`, `typescript` `7.1.2`, `@playwright/test` `1.66.1`, `nocoo/base-ci` `v2026.29`).
+
 ## v0.2.9 - 2026-12-19
 
 - Migrate from Biome 2.6.11, Vitest 5.1.2 (`@vitest/coverage-v8`), and Husky 9.1.7 to the Bun 1.5.0 native toolchain (`bun fmt`, `bun lint`, `bun check`, `bun test`, `bunfig.toml`, and `.githooks/`).
