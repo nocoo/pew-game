@@ -21,11 +21,15 @@ test("the exported game plays and saves a score through the real Worker and loca
 
   const health = await page.request.get("/api/live");
   expect(health.status()).toBe(200);
+  expect(health.headers()["content-type"]).toBe("application/json; charset=utf-8");
   expect(health.headers()["cache-control"]).toBe("no-store");
+  expect(health.headers()["x-robots-tag"]).toBe("noindex");
+  expect(health.headers()["x-content-type-options"]).toBe("nosniff");
   expect(await health.json()).toEqual({
     status: "ok",
     version: APP_VERSION,
     database: { connected: true },
+    checks: { db: "ok", config: "ok" },
   });
 
   const started = page.waitForResponse((response) => response.url().endsWith("/api/token"));
