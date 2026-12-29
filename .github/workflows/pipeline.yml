@@ -44,9 +44,13 @@ jobs:
       timeout-minutes: 20
       verify-command: |
         EXPECTED=$(jq -r .version package.json)
-        HTTP=$(curl -fsS -o /tmp/live.json -w "%{http_code}" https://pew.hexly.ai/api/live || echo "000")
+        HTTP=$(curl -sS -m 5 --max-redirs 0 -D /tmp/live.hdr -o /tmp/live.json -w "%{http_code}" https://pew.hexly.ai/api/live || echo "000")
         test "$HTTP" = "200"
-        jq -e --arg v "$EXPECTED" '.status == "ok" and .version == $v and .database.connected == true' /tmp/live.json
+        grep -Eiq '^content-type:[[:space:]]*application/json[[:space:]]*;[[:space:]]*charset=utf-8[[:space:]]*$' /tmp/live.hdr
+        grep -Eiq '^cache-control:.*\bno-store\b' /tmp/live.hdr
+        grep -Eiq '^x-robots-tag:.*\bnoindex\b' /tmp/live.hdr
+        grep -Eiq '^x-content-type-options:.*\bnosniff\b' /tmp/live.hdr
+        jq -se --arg v "$EXPECTED" 'length == 1 and (.[0] | .status == "ok" and .version == $v and .database.connected == true and .checks.db == "ok" and .checks.config == "ok")' /tmp/live.json
       verify-retries: 6
       verify-retry-seconds: 5
     secrets:

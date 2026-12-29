@@ -3,6 +3,71 @@ import { getTopScores, insertScore } from "../src/lib/db";
 import { APP_VERSION } from "../src/lib/version";
 
 const MAX_BODY_BYTES = 4096;
+export const LIVE_TIMEOUT_MS = 2_000;
+
+async function withDeadline<T>(promise: Promise<T>, deadline: number): Promise<T> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new Error("live_timeout");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("live_timeout")), remaining);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export async function handleLive(
+  env: Partial<Pick<Env, "DB" | "ANTICHEAT_SECRET">> | undefined,
+  timeoutMs = LIVE_TIMEOUT_MS,
+): Promise<Response> {
+  const deadline = Date.now() + timeoutMs;
+  const secret = env?.ANTICHEAT_SECRET;
+  const configured = typeof secret === "string" && secret.length >= 32;
+  if (!configured) {
+    console.error("live_check_missing_config", "ANTICHEAT_SECRET");
+  }
+  let connected = false;
+  if (!env?.DB) {
+    console.error("live_check_missing_binding", "DB");
+  } else {
+    try {
+      const row = await withDeadline(
+        env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>(),
+        deadline,
+      );
+      if (row?.ok !== 1) throw new Error("unexpected_result");
+      connected = true;
+    } catch (err) {
+      console.error("live_check_db_failed", err instanceof Error ? err.message : String(err));
+    }
+  }
+  const healthy = connected && configured;
+  return Response.json(
+    {
+      status: healthy ? "ok" : "down",
+      version: APP_VERSION,
+      database: { connected },
+      checks: {
+        db: connected ? "ok" : "error",
+        config: configured ? "ok" : "error",
+      },
+    },
+    {
+      status: healthy ? 200 : 503,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-robots-tag": "noindex",
+      },
+    },
+  );
+}
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return Response.json(body, {
@@ -54,19 +119,7 @@ export default {
     const secret = env.ANTICHEAT_SECRET;
     const configured = typeof secret === "string" && secret.length >= 32;
     if (path === "/api/live") {
-      let connected = false;
-      try {
-        // An empty scores table is healthy; a missing schema or D1 failure is not.
-        await env.DB.prepare("SELECT 1 FROM scores LIMIT 1").first();
-        connected = true;
-      } catch {
-        console.error(JSON.stringify({ event: "database_unavailable", path }));
-      }
-      const healthy = connected && configured;
-      return json(
-        { status: healthy ? "ok" : "error", version: APP_VERSION, database: { connected } },
-        healthy ? 200 : 503,
-      );
+      return handleLive(env);
     }
     try {
       if (path === "/api/scores" && request.method === "GET") {

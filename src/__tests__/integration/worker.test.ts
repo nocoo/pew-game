@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "bun:test";
 import cloudflareConfig from "../../../cloudflare.config";
-import worker from "../../../worker/index";
+import worker, { handleLive } from "../../../worker/index";
 import type { ScoreSubmission } from "@/lib/anticheat";
 import type { ScoreRow } from "@/lib/db";
 import { APP_VERSION } from "@/lib/version";
@@ -136,24 +136,78 @@ describe("Worker APIs with real local Miniflare SQLite D1", () => {
     vi.restoreAllMocks();
   });
 
-  test("reports actual schema health, including a healthy empty leaderboard", async () => {
+  test("reports D1 health via SELECT 1 AS ok with strict headers and handles DB failure", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const healthy = await call("/api/live");
     expect(healthy.status).toBe(200);
+    expect(healthy.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(healthy.headers.get("cache-control")).toBe("no-store");
+    expect(healthy.headers.get("x-robots-tag")).toBe("noindex");
+    expect(healthy.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await healthy.json()).toEqual({
       status: "ok",
       version: APP_VERSION,
       database: { connected: true },
+      checks: { db: "ok", config: "ok" },
     });
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(infoSpy).not.toHaveBeenCalled();
     expect(await (await call("/api/scores")).json()).toEqual([]);
 
-    const missingSchema = { ...env, DB: emptyDb };
-    const unhealthy = await call("/api/live", undefined, missingSchema);
-    expect(unhealthy.status).toBe(503);
-    expect(await unhealthy.json()).toEqual({
-      status: "error",
+    const missingDb = { ...env };
+    Reflect.deleteProperty(missingDb, "DB");
+    const noBinding = await call("/api/live", undefined, missingDb);
+    expect(noBinding.status).toBe(503);
+    expect(await noBinding.json()).toEqual({
+      status: "down",
       version: APP_VERSION,
       database: { connected: false },
+      checks: { db: "error", config: "ok" },
     });
+
+    const failingDb = {
+      ...env,
+      DB: {
+        prepare: () => ({ first: () => Promise.reject(new Error("secret-d1-failure")) }),
+      } as unknown as D1Database,
+    };
+    const unhealthy = await call("/api/live", undefined, failingDb);
+    expect(unhealthy.status).toBe(503);
+    const unhealthyText = await unhealthy.text();
+    expect(unhealthyText).not.toContain("secret-d1-failure");
+    expect(JSON.parse(unhealthyText)).toEqual({
+      status: "down",
+      version: APP_VERSION,
+      database: { connected: false },
+      checks: { db: "error", config: "ok" },
+    });
+
+    const unexpectedDb = {
+      ...env,
+      DB: {
+        prepare: () => ({ first: async () => ({ ok: 0 }) }),
+      } as unknown as D1Database,
+    };
+    expect((await call("/api/live", undefined, unexpectedDb)).status).toBe(503);
+
+    const hangingDb = {
+      ...env,
+      DB: {
+        prepare: () => ({ first: () => new Promise(() => {}) }),
+      } as unknown as D1Database,
+    };
+    const timedOut = await handleLive(hangingDb, 15);
+    expect(timedOut.status).toBe(503);
+    expect(await timedOut.json()).toEqual({
+      status: "down",
+      version: APP_VERSION,
+      database: { connected: false },
+      checks: { db: "error", config: "ok" },
+    });
+    expect((await handleLive(env, 0)).status).toBe(503);
+
+    const missingSchema = { ...env, DB: emptyDb };
     const scores = await call("/api/scores", undefined, missingSchema);
     expect(scores.status).toBe(503);
     expect(await scores.json()).toEqual({ error: "service unavailable" });
@@ -307,9 +361,10 @@ describe("Worker APIs with real local Miniflare SQLite D1", () => {
     const response = await call("/api/live", undefined, target);
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({
-      status: "error",
+      status: "down",
       version: APP_VERSION,
       database: { connected: true },
+      checks: { db: "ok", config: "error" },
     });
     for (const path of ["/api/token", "/api/scores"]) {
       const response = await call(

@@ -19,7 +19,7 @@ Docs: [README](README.md) · [EN](docs/README.en.md) · [Game](docs/02-game-cont
 - D1 rankings persist indefinitely (no cleanup cron); never import `pew.db`, create remote `-test` resources, or seed prod.
 - Enforce plausibility limits, bounded work, and `ANTICHEAT_SECRET` HMAC before retries; never add fallback/logged secrets or leak tokens/sessions.
 - Atomic D1 writes + `session_id UNIQUE`: identical retries return original score (201), conflicts 403, failed saves keep retry state.
-- APIs return `Cache-Control: no-store`; `/api/live` checks `package.json` version, `scores`, signing config -> 200/503 without private errors.
+- APIs return `Cache-Control: no-store`; `/api/live` follows `system1-live` (B2: `SELECT 1 AS ok` with 2,000 ms deadline, signing config check, `package.json` version -> 200/503 `status: ok | down` without private errors).
 - Keep 320×320 coords, 640×640 canvas, walnut/brass style, save/practice rules ([Game](docs/02-game-contract.md)); sync README & screenshot.
 - Releases bump patch, sync `package.json`, await `quality / Z1: Gate` via `pipeline.yml` or `bun run deploy` with stable `ANTICHEAT_SECRET`.
 
